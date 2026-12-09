@@ -4,7 +4,7 @@
 
 ---
 
-## [10.1.0] — 2026-11-11
+## [10.1.0] — 2026-12-09
 
 ### New features
 
@@ -14,6 +14,10 @@
 - `IDownloadContent.DownloadContent(string fileName, CancellationToken cancellationToken)`: content download with cancellation support.
 
 All new members are default interface methods that delegate to the existing members. Existing implementations compile without changes. Override the new members to get true asynchronous and cancellable behavior.
+
+### Improvements
+
+- The package ships XML documentation (`Infrastructure.Data.Abstractions.xml`), so consumers see the doc comments in IntelliSense. The README is packed from `README.md`, and `NeutralLanguage` is `en`.
 
 ---
 
