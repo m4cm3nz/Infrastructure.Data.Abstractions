@@ -1,37 +1,73 @@
 # Infrastructure.Data.Abstractions
 
-[![CI](https://github.com/m4cm3nz/Infrastructure.Data.Abstractions/actions/workflows/ci.yml/badge.svg)](https://github.com/m4cm3nz/Infrastructure.Data.Abstractions/actions/workflows/ci.yml)
-[![NuGet](https://img.shields.io/nuget/v/Infrastructure.Data.Abstractions)](https://www.nuget.org/packages/Infrastructure.Data.Abstractions)
+[![CI](https://github.com/m4cm3nz/Infrastructure.Data.Abstractions/actions/workflows/ci.yml/badge.svg)](https://github.com/m4cm3nz/Infrastructure.Data.Abstractions/actions/workflows/ci.yml) [![NuGet](https://img.shields.io/nuget/v/Infrastructure.Data.Abstractions)](https://www.nuget.org/packages/Infrastructure.Data.Abstractions) [![NuGet downloads](https://img.shields.io/nuget/dt/Infrastructure.Data.Abstractions)](https://www.nuget.org/packages/Infrastructure.Data.Abstractions) [![License](https://img.shields.io/github/license/m4cm3nz/Infrastructure.Data.Abstractions)](https://github.com/m4cm3nz/Infrastructure.Data.Abstractions/blob/master/LICENSE)
 
-A .NET 10.0 collection of data access interfaces. Provides contracts for repositories, unit of work, blob storage, cache, and mapping — keeping your domain and application layers free from infrastructure dependencies.
-
----
+Data access interfaces for .NET 10 (`net10.0`): repository, query and command, unit of work, blob storage, cache and mapper contracts.
+Domain and application code depend on these interfaces and infrastructure code implements them, so the inner layers stay free of infrastructure dependencies.
+The package contains only interfaces and one attribute, no implementations.
 
 ## Installation
 
-```bash
+```shell
 dotnet add package Infrastructure.Data.Abstractions
 ```
 
----
+## Quick start
+
+Implement a contract in your infrastructure code. Depend only on the contract in your application code.
+This complete console program (`Program.cs`) uses an in-memory store:
+
+```csharp
+using Infrastructure.Data.Abstractions;
+
+var store = new InMemoryProductStore();
+var id = await store.Add(new Product(Guid.NewGuid(), "Keyboard"));
+
+var service = new ProductService(store);
+Console.WriteLine((await service.Find(id)).Name); // Keyboard
+
+public record Product(Guid Id, string Name);
+
+// Infrastructure: implements the contracts.
+public class InMemoryProductStore : IAdd<Product, Guid>, IGetById<Product, Guid>
+{
+    private readonly Dictionary<Guid, Product> items = [];
+
+    public Task<Guid> Add(Product entity)
+    {
+        items[entity.Id] = entity;
+        return Task.FromResult(entity.Id);
+    }
+
+    public Task<Product> GetByID(Guid identity) => Task.FromResult(items[identity]);
+}
+
+// Application: depends only on the contract it needs.
+public class ProductService(IGetById<Product, Guid> products)
+{
+    public Task<Product> Find(Guid id) => products.GetByID(id);
+}
+```
 
 ## Interfaces
 
+All types are in the `Infrastructure.Data.Abstractions` namespace.
+
 ### IRepository\<TEntity, TKey\>
 
-Full CRUD contract for an entity with a typed key.
+Full CRUD contract for an entity with a typed key. It combines `IQuery<TEntity, TKey>` and `ICommand<TEntity, TKey>`.
 
 ```csharp
 public class ProductRepository : IRepository<Product, Guid>
 {
     public Task<IEnumerable<Product>> GetAll() { ... }
     public Task<IEnumerable<Product>> GetAll(Expression<Func<Product, bool>> predicate) { ... }
-    public Task<Product> GetByID(Guid id) { ... }
-    public Task<bool> FindByID(Guid id) { ... }
+    public Task<Product> GetByID(Guid identity) { ... }
+    public Task<bool> FindByID(Guid identity) { ... }
     public Task<Guid> Add(Product entity) { ... }
-    public Task Update(Product item, Guid id) { ... }
+    public Task Update(Product item, Guid identity) { ... }
     public Task DeleteBy(Product entity) { ... }
-    public Task DeleteBy(Guid id) { ... }
+    public Task DeleteBy(Guid identity) { ... }
 }
 ```
 
@@ -45,11 +81,17 @@ services.AddScoped<IRepository<Product, Guid>, ProductRepository>();
 public class ProductService(IRepository<Product, Guid> repository) { }
 ```
 
----
-
 ### IUnitOfWork
 
-Wraps a database transaction. Obtain the open connection inside the transaction scope.
+Contract for a unit of work over an ADO.NET connection and transaction (`System.Data`).
+
+| Member | Type |
+|---|---|
+| `Id` | `Guid` |
+| `Transaction` | `IDbTransaction` |
+| `GetOpenedConnectionAsync()` | `Task<IDbConnection>` |
+| `Begin()`, `Commit()`, `Rollback()` | `void` |
+| `Dispose()` (from `IDisposable`) | `void` |
 
 ```csharp
 public class OrderService(IUnitOfWork uow, IRepository<Order, int> orders)
@@ -70,8 +112,6 @@ public class OrderService(IUnitOfWork uow, IRepository<Order, int> orders)
     }
 }
 ```
-
----
 
 ### IBlobStorage
 
@@ -97,14 +137,12 @@ public class ReportService(IBlobStorage storage)
 
 | Member | Since | Notes |
 |---|---|---|
-| `Upload<T>(content, fileName)` | 6.0.0 | |
-| `Download(fileName)` | 6.0.0 | |
-| `Exists(fileName)` | 6.0.0 | Synchronous. Prefer `ExistsAsync`. |
+| `Upload<T>(content, fileName)` | 1.0.1 | |
+| `Download(fileName)` | 1.0.1 | Returns `Task<Stream>`. |
+| `Exists(fileName)` | 1.0.1 | Synchronous. Prefer `ExistsAsync`. |
 | `Upload<T>(content, fileName, cancellationToken)` | 10.1.0 | Default implementation calls `Upload<T>(content, fileName)`. |
 | `Download(fileName, cancellationToken)` | 10.1.0 | Default implementation calls `Download(fileName)`. |
 | `ExistsAsync(fileName, cancellationToken = default)` | 10.1.0 | Default implementation returns `Exists(fileName)`. |
-
----
 
 ### IDownloadContent
 
@@ -112,15 +150,15 @@ Download a file as `BinaryData`.
 
 | Member | Since | Notes |
 |---|---|---|
-| `DownloadContent(fileName)` | 6.0.0 | |
+| `DownloadContent(fileName)` | 2.1.0 | |
 | `DownloadContent(fileName, cancellationToken)` | 10.1.0 | Default implementation calls `DownloadContent(fileName)`. |
 
-The 10.1.0 members are default interface methods, so existing implementations compile without changes. Override them to get true asynchronous and cancellable behavior:
+The 10.1.0 members are default interface methods, so existing implementations compile without changes. The default implementations ignore the `CancellationToken`. Override them to get true asynchronous and cancellable behavior. In this example, `BlobContainerClient` comes from the Azure.Storage.Blobs package:
 
 ```csharp
-public class AzureBlobStorage : IBlobStorage, IDownloadContent
+public class AzureBlobStorage(BlobContainerClient container) : IBlobStorage, IDownloadContent
 {
-    // existing members ...
+    // existing members: Upload<T>, Download, Exists, DownloadContent ...
 
     public async Task<bool> ExistsAsync(string fileName, CancellationToken cancellationToken = default)
         => await container.GetBlobClient(fileName).ExistsAsync(cancellationToken);
@@ -129,11 +167,14 @@ public class AzureBlobStorage : IBlobStorage, IDownloadContent
 
 Call the new members through the interface type (`IBlobStorage`, `IDownloadContent`). A default interface method is not visible on the implementing class unless the class declares it.
 
----
-
 ### IBlobStorageRepository\<TEntity\>
 
-Typed access to blob-backed entities with a work queue.
+Typed access to entities stored as blobs, with a work queue. The interface does not define when queued work runs: that is up to the implementation.
+
+| Member | Type |
+|---|---|
+| `AddQueuedWork(TEntity entity)` | `void` |
+| `GetByKey(string key)` | `Task<TEntity>` |
 
 ```csharp
 public class DocumentService(IBlobStorageRepository<Document> repository)
@@ -145,11 +186,16 @@ public class DocumentService(IBlobStorageRepository<Document> repository)
 }
 ```
 
----
-
 ### ICacheProvider
 
 Key-based cache abstraction.
+
+| Member | Type |
+|---|---|
+| `Get<T>(string key)` | `Task<T>` |
+| `Add<T>(T @object, string key)` | `Task` |
+| `Remove(string key)` | `Task` |
+| `Invalidate(string key)` | `Task` |
 
 ```csharp
 public class CachedProductService(
@@ -169,43 +215,37 @@ public class CachedProductService(
 }
 ```
 
----
-
 ### ISimpleMapper\<TIn, TOut\>
 
-One-way mapping between two types.
+One-way mapping between two types, with one member: `TOut Map(TIn @in)`.
 
 ```csharp
 public class ProductMapper : ISimpleMapper<ProductDto, Product>
 {
-    public Product Map(ProductDto dto) => new Product
-    {
-        Id   = dto.Id,
-        Name = dto.Name
-    };
+    public Product Map(ProductDto dto) => new Product(dto.Id, dto.Name);
 }
 ```
 
----
-
 ### SensitiveDataAttribute
 
-Marks properties that contain sensitive information. Use in logging, serialization filters, or audit pipelines to suppress sensitive fields.
+Marks properties that contain sensitive information. It applies to properties only. The package does not read the attribute: your logging, serialization or audit code decides what to do with the marked properties.
 
 ```csharp
 public class Customer
 {
-    public string Name { get; set; }
+    public string Name { get; set; } = "";
 
     [SensitiveData]
-    public string TaxId { get; set; }
+    public string TaxId { get; set; } = "";
 
     [SensitiveData]
-    public string CardNumber { get; set; }
+    public string CardNumber { get; set; } = "";
 }
-```
 
----
+// find the marked properties
+var sensitive = typeof(Customer).GetProperties()
+    .Where(p => p.IsDefined(typeof(SensitiveDataAttribute), inherit: true));
+```
 
 ## Composing granular contracts
 
@@ -213,7 +253,7 @@ All query and command interfaces are available individually so you can expose on
 
 ```csharp
 // read-only service dependency
-public class ReportService(IGetAll<Order> orders) { }
+public class OrderReportService(IGetAll<Order> orders) { }
 
 // write-only service dependency
 public class ImportService(IAdd<Product, Guid> products) { }
@@ -221,22 +261,49 @@ public class ImportService(IAdd<Product, Guid> products) { }
 
 Available granular interfaces:
 
-| Interface | Method |
+| Interface | Member | Returns |
+|---|---|---|
+| `IGetAll<TEntity>` | `GetAll()` | `Task<IEnumerable<TEntity>>` |
+| `IGetAllByExpression<TEntity>` | `GetAll(Expression<Func<TEntity, bool>> predicate)` | `Task<IEnumerable<TEntity>>` |
+| `IGetById<TEntity, TKey>` | `GetByID(TKey identity)` | `Task<TEntity>` |
+| `IFindByID<TKey>` | `FindByID(TKey identity)` | `Task<bool>` |
+| `IAdd<TEntity, TKey>` | `Add(TEntity entity)` | `Task<TKey>` |
+| `IUpdate<TEntity, TKey>` | `Update(TEntity item, TKey identity)` | `Task` |
+| `IDelete<TEntity>` | `DeleteBy(TEntity entity)` | `Task` |
+| `IDeleteById<TKey>` | `DeleteBy(TKey identity)` | `Task` |
+
+Composite interfaces:
+
+| Interface | Combines |
 |---|---|
-| `IGetAll<TEntity>` | `GetAll()` |
-| `IGetAllByExpression<TEntity>` | `GetAll(predicate)` |
-| `IGetById<TEntity, TKey>` | `GetByID(TKey)` |
-| `IFindByID<TKey>` | `FindByID(TKey)` |
-| `IAdd<TEntity, TKey>` | `Add(TEntity) → TKey` |
-| `IUpdate<TEntity, TKey>` | `Update(TEntity, TKey)` |
-| `IDelete<TEntity>` | `DeleteBy(TEntity)` |
-| `IDeleteById<TKey>` | `DeleteBy(TKey)` |
+| `IQuery<TEntity, TKey>` | `IGetAll<TEntity>`, `IGetAllByExpression<TEntity>`, `IGetById<TEntity, TKey>`, `IFindByID<TKey>` |
+| `ICommand<TEntity, TKey>` | `IAdd<TEntity, TKey>`, `IUpdate<TEntity, TKey>`, `IDelete<TEntity>`, `IDeleteById<TKey>` |
+| `IRepository<TEntity, TKey>` | `IQuery<TEntity, TKey>`, `ICommand<TEntity, TKey>` |
 
----
+Every query interface derives from the empty marker interface `IQuery`, every command interface from `ICommand`, and every repository interface from `IRepository`.
 
-## Migration from v8.1
+## Compatibility and versioning
 
-The `dynamic`-based interfaces (`IRepository<TEntity>`, `IQuery<TEntity>`, `ICommand<TEntity>`, `IGetById<TEntity>`, `IFindByID`, `IAdd<TEntity>`, `IUpdate<TEntity>`, `IDeleteById`) are still present but marked `[Obsolete]`. Existing code compiles with a warning. Migrate by adding the key type:
+| Package version | Target framework | Status |
+|---|---|---|
+| 10.x | net10.0 | Supported |
+| 8.x | net8.0 | Not supported (.NET 8 support ended on 2026-11-10) |
+| 6.x | net6.0 | Not supported (.NET 6 support ended on 2024-11-12) |
+| 2.x | net5.0 | Not supported (.NET 5 support ended on 2022-05-10) |
+| 1.x | netstandard2.1 | Not supported |
+
+The major version follows the .NET version (8.x → net8.0, 10.x → net10.0). Minor and patch versions follow
+Semantic Versioning: they never break the public API. Breaking changes only ship in a major version, are listed
+under "Breaking changes" in the [CHANGELOG](https://github.com/m4cm3nz/Infrastructure.Data.Abstractions/blob/master/CHANGELOG.md), and come with migration notes. Members are marked
+`[Obsolete]` for at least one minor version before they are removed.
+
+Versions 1.x and 2.x were published before this policy.
+
+## Migration
+
+### From 8.x to 10.x: typed-key interfaces
+
+Since 10.0.0, the `dynamic`-based interfaces (`IRepository<TEntity>`, `IQuery<TEntity>`, `ICommand<TEntity>`, `IGetById<TEntity>`, `IFindByID`, `IAdd<TEntity>`, `IUpdate<TEntity>`, `IDeleteById`) are still present but marked `[Obsolete]`. Existing code compiles with a warning. Migrate by adding the key type:
 
 ```csharp
 // before
@@ -246,10 +313,38 @@ public class OrderRepository : IRepository<Order> { ... }
 public class OrderRepository : IRepository<Order, int> { ... }
 ```
 
+| Obsolete interface | Replacement |
+|---|---|
+| `IRepository<TEntity>` | `IRepository<TEntity, TKey>` |
+| `IQuery<TEntity>` | `IQuery<TEntity, TKey>` |
+| `ICommand<TEntity>` | `ICommand<TEntity, TKey>` |
+| `IGetById<TEntity>` | `IGetById<TEntity, TKey>` |
+| `IFindByID` | `IFindByID<TKey>` |
+| `IAdd<TEntity>` (returns `Task<dynamic>`) | `IAdd<TEntity, TKey>` (returns `Task<TKey>`) |
+| `IUpdate<TEntity>` | `IUpdate<TEntity, TKey>` |
+| `IDeleteById` | `IDeleteById<TKey>` |
+
 The obsolete interfaces will be removed in a future major release.
 
----
+## Building and testing
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download). No database, emulator or other service is needed.
+
+```shell
+git clone https://github.com/m4cm3nz/Infrastructure.Data.Abstractions.git
+cd Infrastructure.Data.Abstractions
+dotnet build
+dotnet pack Infrastructure.Data.Abstractions/Infrastructure.Data.Abstractions.csproj -c Release
+```
+
+`dotnet pack` runs package validation: it fails when the public API breaks compared with the last published 10.x version.
+
+There is no test project yet, so `dotnet test` has nothing to run. Issue [#9](https://github.com/m4cm3nz/Infrastructure.Data.Abstractions/issues/9) adds one. Until then, CI runs `dotnet restore` and `dotnet build` on every push and pull request to `master`.
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](https://github.com/m4cm3nz/Infrastructure.Data.Abstractions/blob/master/CONTRIBUTING.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/m4cm3nz/Infrastructure.Data.Abstractions/blob/master/LICENSE).

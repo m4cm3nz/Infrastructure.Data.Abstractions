@@ -1,23 +1,19 @@
 ---
 name: Feature request
-about: Suggest a new interface or improvement to an existing one
+about: Suggest an improvement or a new feature
 labels: feature
 ---
 
-## What would you like to add or change?
+## What would you like to change or add?
 
-<!-- Describe the interface or behavior you need. -->
+<!-- Describe the improvement. -->
 
 ## Why is this useful?
 
-<!-- What problem does it solve? Which layer or scenario benefits? -->
+<!-- What problem does it solve? Who benefits? -->
 
 ## Proposed API (optional)
 
 ```csharp
-// sketch of the proposed interface
+// sketch of the proposed usage
 ```
-
-## Alternatives considered
-
-<!-- Other ways you explored to solve this problem. -->
