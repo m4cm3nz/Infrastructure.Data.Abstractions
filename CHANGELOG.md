@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Added
 
+- `Infrastructure.Data.Abstractions.UnitTests`: an NUnit 5 test project for the default interface methods of `IBlobStorage` and `IDownloadContent` (delegation to the old members, and override through the interface). CI now runs `dotnet test`.
 - `LICENSE` file (MIT). The package already declared `PackageLicenseExpression` MIT; GitHub now detects the license too.
 - `.github/dependabot.yml`: weekly NuGet and GitHub Actions updates, minor and patch updates grouped. Major updates of `Microsoft.Extensions.*`, `Microsoft.AspNetCore.*`, `Microsoft.Data.*`, `System.*` and `Infrastructure.Data.*` packages are ignored, because the major version follows .NET.
 - `.editorconfig`, shared by the `Infrastructure.Data.*` and `Person.Model.*` repositories. Its style rules are suggestions only.

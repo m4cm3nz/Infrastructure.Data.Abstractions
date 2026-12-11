@@ -18,8 +18,7 @@ dotnet restore
 dotnet build
 ```
 
-The build must have 0 warnings. There is no test project yet (see [Testing](#testing)), so `dotnet test` has nothing
-to run. To run the package validation (the breaking-change check), pack the library:
+The build must have 0 warnings. Run the tests with `dotnet test` (see [Testing](#testing)). To run the package validation (the breaking-change check), pack the library:
 
 ```shell
 dotnet pack Infrastructure.Data.Abstractions/Infrastructure.Data.Abstractions.csproj -c Release
@@ -52,9 +51,8 @@ it, and a sketch of the API.
 
 ### Testing
 
-There is no test project yet. Issue
-[#9](https://github.com/m4cm3nz/Infrastructure.Data.Abstractions/issues/9) adds one (xUnit v3, `xunit.v3`, on
-`net10.0`), and CI will run it. The tests must prove the behavior that the interfaces have:
+The `Infrastructure.Data.Abstractions.UnitTests` project (NUnit 5, `net10.0`) holds the tests, and CI runs them. They use
+hand-written test doubles, no mocking library. The tests must prove the behavior that the interfaces have:
 
 - a class that implements only the old members compiles, and the default interface methods delegate to them;
 - a class that overrides the new members is used through the interface.

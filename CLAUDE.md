@@ -21,7 +21,7 @@ change here reaches them only after a release.
 | `CHANGELOG.md` | Keep a Changelog 1.1.0. |
 | `.github/workflows/` | `ci.yml`, `publish.yml`, `verify-lockfile.yml`, `actions.lock`. |
 
-There is no test project yet. Issue #9 adds one (`xunit.v3`, `net10.0`).
+Tests: `Infrastructure.Data.Abstractions.UnitTests` (NUnit 5, `net10.0`). Every new default interface method needs a delegation test and an override test.
 
 ## Build and test
 

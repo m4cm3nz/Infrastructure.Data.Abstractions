@@ -339,7 +339,7 @@ dotnet pack Infrastructure.Data.Abstractions/Infrastructure.Data.Abstractions.cs
 
 `dotnet pack` runs package validation: it fails when the public API breaks compared with the last published 10.x version.
 
-There is no test project yet, so `dotnet test` has nothing to run. Issue [#9](https://github.com/m4cm3nz/Infrastructure.Data.Abstractions/issues/9) adds one. Until then, CI runs `dotnet restore` and `dotnet build` on every push and pull request to `master`.
+Run the tests with `dotnet test`. The `Infrastructure.Data.Abstractions.UnitTests` project (NUnit 5) checks the default interface methods: each one delegates to the old members, and an override runs instead of the default. CI runs `dotnet restore`, `dotnet build` and `dotnet test` on every push and pull request to `master`.
 
 ## Contributing
 
